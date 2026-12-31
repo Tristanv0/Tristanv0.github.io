@@ -1,4 +1,4 @@
-import { workoutDateKey, type WorkoutCalendarEntry } from './workout-calendar';
+import { workoutDateKey, type WorkoutCalendarEntry } from './workout-calendar.ts';
 
 export interface WorkoutSet {
   index: number;
@@ -46,9 +46,15 @@ export interface Workout {
   exercises: WorkoutExercise[];
 }
 
+export interface WorkoutCalendarActivity extends WorkoutCalendarEntry {
+  id: string;
+  modalId?: string;
+}
+
 export interface WorkoutSnapshot {
   workouts: Workout[];
-  calendarEntries: WorkoutCalendarEntry[];
+  allWorkouts: Workout[];
+  calendarEntries: WorkoutCalendarActivity[];
   scrapedAt: string | null;
   available: boolean;
 }
@@ -122,16 +128,22 @@ export function parseWorkoutSnapshot(payload: unknown, limit = 5): WorkoutSnapsh
   const snapshot = object(payload);
   const records = Array.isArray(payload) ? payload : snapshot.workouts;
   if (!Array.isArray(records)) throw new Error('Invalid workout snapshot.');
-  const entries = records.map(object).flatMap(record => {
+  const isFull = (record: Record<string, unknown>) => record.detailLevel === 'full'
+    || (record.detailLevel !== 'summary' && Array.isArray(record.exercises));
+  const byId = new Map<string, { record: Record<string, unknown>; date: string; id: string }>();
+  records.map(object).forEach((record, index) => {
     const date = workoutDateKey(text(record.date)) ?? workoutDateKey(text(record.startTime));
-    return date ? [{ record, date }] : [];
+    if (!date) return;
+    const id = text(record.id) || `${date}-${text(record.title)}-${index}`;
+    const previous = byId.get(id);
+    // One modal per workout; a full record takes precedence over a legacy summary.
+    if (!previous || isFull(record) && !isFull(previous.record)) byId.set(id, { record, date, id });
   });
-  const calendarEntries = entries.map(({ record, date }) => ({ date, title: text(record.title) || undefined }));
-  // Date-only summaries mark attendance, but never become empty carousel cards.
-  const full = entries.filter(({ record }) => record.detailLevel === 'full'
-    || (record.detailLevel !== 'summary' && Array.isArray(record.exercises)));
+  const entries = [...byId.values()];
+  // Legacy date-only summaries still mark attendance without empty detail popups.
+  const full = entries.filter(({ record }) => isFull(record));
   full.sort((a, b) => `${b.date} ${text(b.record.startTime)}`.localeCompare(`${a.date} ${text(a.record.startTime)}`));
-  const workouts = full.slice(0, Math.max(0, Math.floor(limit))).map(({ record, date }): Workout => {
+  const allWorkouts = full.map(({ record, date, id }): Workout => {
     const exercises: WorkoutExercise[] = list(record.exercises).map(object).filter(exercise => text(exercise.title)).map((exercise, index) => ({
       id: text(exercise.id) || `exercise-${index}`,
       name: text(exercise.title),
@@ -145,7 +157,7 @@ export function parseWorkoutSnapshot(payload: unknown, limit = 5): WorkoutSnapsh
     const volumeValue = number(volume.value) ?? number(record.volumeKg);
     const volumeUnit = number(volume.value) !== null ? text(volume.unit) : 'kg';
     return {
-      id: text(record.id) || `${date}-${text(record.title)}`,
+      id,
       startedAt: date,
       dateLabel: new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)),
       title: text(record.title) || 'Workout',
@@ -167,8 +179,16 @@ export function parseWorkoutSnapshot(payload: unknown, limit = 5): WorkoutSnapsh
       exercises,
     };
   });
+  const fullIds = new Set(allWorkouts.map(workout => workout.id));
+  const calendarEntries = entries.map(({ record, date, id }): WorkoutCalendarActivity => ({
+    id, date, title: text(record.title) || undefined,
+    ...(fullIds.has(id) ? { modalId: `workout-modal-${id}` } : {}),
+  }));
   const scrapedAt = text(snapshot.scrapedAt);
-  return { workouts, calendarEntries, scrapedAt: scrapedAt && Number.isFinite(Date.parse(scrapedAt)) ? scrapedAt : null, available: true };
+  return {
+    workouts: allWorkouts.slice(0, Math.max(0, Math.floor(limit))), allWorkouts, calendarEntries,
+    scrapedAt: scrapedAt && Number.isFinite(Date.parse(scrapedAt)) ? scrapedAt : null, available: true,
+  };
 }
 
 export async function getRecentWorkouts(apiOrigin: string, limit = 5): Promise<WorkoutSnapshot> {
@@ -179,6 +199,6 @@ export async function getRecentWorkouts(apiOrigin: string, limit = 5): Promise<W
     if (!response.ok) throw new Error(`Workout API returned ${response.status}.`);
     return parseWorkoutSnapshot(await response.json(), limit);
   } catch {
-    return { workouts: [], calendarEntries: [], scrapedAt: null, available: false };
+    return { workouts: [], allWorkouts: [], calendarEntries: [], scrapedAt: null, available: false };
   }
 }

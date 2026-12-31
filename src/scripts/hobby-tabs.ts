@@ -42,6 +42,9 @@ export function initHobbyTabs() {
     const outgoing = panels.find(panel => panel.dataset.hobbyPanel === active);
     const incoming = panels.find(panel => panel.dataset.hobbyPanel === hobby);
     if (!outgoing || !incoming) return;
+    const fromIndex = tabs.findIndex(tab => tab.dataset.hobbyTab === active);
+    const toIndex = tabs.findIndex(tab => tab.dataset.hobbyTab === hobby);
+    const direction = toIndex > fromIndex ? 1 : -1;
     switching = true;
     const previousScroller = outgoing.querySelector<HTMLElement>('[data-run-scroller]');
     const nextScroller = incoming.querySelector<HTMLElement>('[data-run-scroller]');
@@ -73,8 +76,8 @@ export function initHobbyTabs() {
     if (!reducedMotion.matches && typeof incoming.animate === 'function') {
       const timing = { duration: 720, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'both' as const };
       animations = [
-        outgoing.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-105%)' }], timing),
-        incoming.animate([{ transform: 'translateX(105%)' }, { transform: 'translateX(0)' }], timing),
+        outgoing.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-105 * direction}%)` }], timing),
+        incoming.animate([{ transform: `translateX(${105 * direction}%)` }, { transform: 'translateX(0)' }], timing),
       ];
     }
     const cardsEntered = Promise.allSettled(animations.map(animation => animation.finished));
