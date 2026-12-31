@@ -1,14 +1,21 @@
 ---
 import type { BadmintonDay } from '../data/badminton';
-import BadmintonShuttle from './BadmintonShuttle.astro';
 interface Props { day: BadmintonDay }
 const { day } = Astro.props;
+const date = new Date(`${day.date}T12:00:00Z`);
+const dayNumber = date.getUTCDate();
+const ordinal = dayNumber % 100 >= 11 && dayNumber % 100 <= 13 ? 'th'
+  : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[dayNumber % 10] || 'th';
+const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(date);
+const month = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(date);
+const heading = `${weekday}, ${month} ${dayNumber}${ordinal} results`;
 const metrics = [
-  { label: 'Duration', value: day.duration, unit: '' },
-  { label: 'Active energy', value: day.calories, unit: 'kcal' },
-  { label: 'Avg. heart rate', value: day.averageHeartRate, unit: 'bpm' },
+  { label: 'Wins – losses', value: day.record, unit: '' },
+  { label: 'Calories', value: day.calories, unit: 'kcal' },
+  { label: 'Avg heart rate', value: day.averageHeartRate, unit: 'bpm' },
   { label: 'Distance covered', value: day.distance, unit: 'km' },
-  { label: 'Rallies', value: day.rallies, unit: '' },
+  { label: 'Games', value: day.games, unit: '' },
+  { label: 'Swings', value: day.swings, unit: '' },
 ];
 ---
 
@@ -16,20 +23,58 @@ const metrics = [
   <button type="button" class="fixed top-3 right-4 z-20 flex size-10 items-center justify-center rounded-full border border-line bg-paper p-0 text-ink shadow-sm hover:bg-hobby-paper focus-visible:outline-[#05A74F] tablet:top-5 tablet:right-6" aria-label="Close badminton details" autofocus data-activity-close>
     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
   </button>
-  <article class="relative my-auto max-h-[calc(100dvh-96px)] w-full max-w-[560px] overflow-y-auto overscroll-contain rounded-[16px] border border-line bg-paper p-6 shadow-[0_24px_100px_#292a2533] tablet:p-8" data-activity-panel data-activity-scroll>
-    <div class="mb-6 flex items-center gap-5">
-      <div class="h-24 w-28 shrink-0 rounded-lg bg-[#e4efe5] text-[#05A74F]"><BadmintonShuttle /></div>
-      <div>
-        <time class="font-mono text-[10px] text-muted" datetime={day.date}>{day.dateLabel}</time>
-        <h2 id={`badminton-title-${day.date}`} class="mt-2 font-serif text-[32px] leading-tight tracking-[-1px]">On the court</h2>
-      </div>
+  <article class="relative my-auto max-h-[calc(100dvh-96px)] w-full max-w-[840px] overflow-y-auto overscroll-contain rounded-[16px] border border-line bg-paper p-6 shadow-[0_24px_100px_#292a2533] tablet:p-8" data-activity-panel data-activity-scroll>
+    <h2 id={`badminton-title-${day.date}`} class="mb-6 font-serif text-[28px] leading-tight tracking-[-0.7px] tablet:text-[32px]">
+      <time datetime={day.date}>{heading}</time>
+    </h2>
+    <div class="grid min-w-0 gap-7 tablet:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] tablet:gap-8">
+      <section class="min-w-0" aria-label="Daily stats">
+        <dl class="grid grid-cols-2 gap-x-6 border-t border-[#cde0d2]">
+          {metrics.map(metric => <div class="border-b border-line py-4">
+            <dt class="text-[11px] text-muted">{metric.label}</dt>
+            <dd class="mt-1 text-[25px] tracking-[-0.5px] tabular-nums">{metric.value}{metric.value !== '—' && metric.unit && <span class="ml-1 text-[12px] tracking-normal text-muted">{metric.unit}</span>}</dd>
+          </div>)}
+        </dl>
+      </section>
+      <section class="min-w-0 tablet:border-l tablet:border-[#cde0d2] tablet:pl-8" aria-labelledby={`badminton-games-${day.date}`}>
+        <h3 id={`badminton-games-${day.date}`} class="font-serif text-[23px]">Match results</h3>
+        {day.unrecorded > 0 && <p class="mt-2 text-[11px] text-muted">{day.unrecorded} matches have no recorded result and are excluded from W–L.</p>}
+        <ol class="mt-4 max-h-[min(360px,45dvh)] overflow-y-auto overscroll-contain divide-y divide-[#cde0d2] border-y border-[#cde0d2] pr-3 [scrollbar-width:thin] focus-visible:outline-[#05A74F]" tabindex="0" aria-label="Scrollable match results" data-activity-scroll>
+          {day.matches.map(match => <li>
+            <details class="group/match">
+              <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#05A74F] [&::-webkit-details-marker]:hidden">
+                <time class="font-mono text-[11px] text-muted" datetime={match.timestamp}>{match.timeLabel}</time>
+                <span class:list={['ml-auto inline-flex items-center gap-3 whitespace-nowrap text-[20px] tabular-nums', match.result === 'Win' ? 'text-[#24533e]' : 'text-ink']} aria-label={`${match.result === 'Win' ? 'Victory' : match.result === 'Loss' ? 'Defeat' : 'Unrecorded result'}: my score versus opponent ${match.score}`}>
+                  {match.result === 'Win' && <span class="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-[#eed58b] bg-[#eed58b] text-[#ca940d]" title="Victory" aria-hidden="true">
+                    <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                      <path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H5v2a4 4 0 0 0 4 4m7-6h3v2a4 4 0 0 1-4 4M12 13v5m-4 3v-3h8v3M6 21h12" />
+                    </svg>
+                  </span>}
+                  {match.result === 'Loss' && <span class="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-[#f5b7b7] bg-[#f5b7b7] text-[#dc2626]" title="Defeat" aria-hidden="true">
+                    <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                      <path d="m6 6 12 12M18 6 6 18" />
+                    </svg>
+                  </span>}
+                  {match.score}
+                </span>
+                <svg class="size-4 shrink-0 text-muted transition-transform duration-200 group-open/match:rotate-180 motion-reduce:transition-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+              </summary>
+              <dl class="mb-3 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-[#e4efe5]/50 p-3 text-[11px]">
+                {[
+                  { label: 'Calories', value: match.calories, unit: 'kcal' },
+                  { label: 'Avg. heart rate', value: match.averageHeartRate, unit: 'bpm' },
+                  { label: 'Max. heart rate', value: match.maxHeartRate, unit: 'bpm' },
+                  { label: 'Distance', value: match.distance, unit: 'km' },
+                  { label: 'Swings', value: match.swings, unit: '' },
+                ].map(metric => <div>
+                  <dt class="text-muted">{metric.label}</dt>
+                  <dd class="mt-1 tabular-nums">{metric.value}{metric.value !== '—' && metric.unit && ` ${metric.unit}`}</dd>
+                </div>)}
+              </dl>
+            </details>
+          </li>)}
+        </ol>
+      </section>
     </div>
-    <dl class="grid grid-cols-2 gap-x-6 border-t border-[#cde0d2]">
-      {metrics.map(metric => <div class="border-b border-line py-4">
-        <dt class="text-[11px] text-muted">{metric.label}</dt>
-        <dd class="mt-1 text-[25px] tracking-[-0.5px] tabular-nums">{metric.value}{metric.value !== '—' && metric.unit && <span class="ml-1 text-[12px] tracking-normal text-muted">{metric.unit}</span>}</dd>
-      </div>)}
-    </dl>
-    <p class="mt-5 font-mono text-[10px] text-muted">Daily activity · Recorded with Shuttls</p>
   </article>
 </dialog>

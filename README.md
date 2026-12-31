@@ -154,12 +154,23 @@ there is no photo or it fails to load. Below the image are the date, title,
 duration, volume in the scraped unit, and set count. Runs and workouts load independently, with an unavailable message
 for a failed source. Tab transitions live in `src/scripts/hobby-tabs.ts`.
 
-The Badminton tab fetches `GET /api/badminton` from `STREVY_API_ORIGIN` at build
-time and displays the latest five daily summaries. Its theme is `#05A74F`.
-Cards show duration, active energy in kcal and rallies with odometer animations;
-clicking a card opens the shared zoom dialog with average heart rate and distance
-covered as well. Date-only API values retain their original calendar day, missing
-metrics show dashes, and a failed badminton request does not affect the other tabs.
+The Badminton tab fetches `GET /api/shuttls` from `STREVY_API_ORIGIN` at build
+time and groups games into Toronto calendar days. The latest five days become
+cards showing W–L, win rate and calories burned. Win rate uses wins divided by
+recorded wins plus losses; unrecorded results are excluded. Clicking a card opens daily stats
+under a date-based heading and a compact Match results list showing each game's
+Toronto time (without a timezone suffix) and score, with my points first. Each
+match expands to show its available stats. The calendar includes the complete
+game history. Clicking a green badminton marker opens the same daily results
+dialog, including days outside the five cards. Lifetime games,
+W–L, calories and swings use Shuttls totals, falling back to all exported games
+when a total is missing; Apple Health data is no longer requested or combined.
+Daily heart rate is the mean of valid game averages, since game durations are
+not supplied. Missing metrics show dashes and missing results do not count as
+losses. No lifetime playing duration is inferred from timestamps. A frontend
+rebuild is required to publish refreshed Shuttls data. Failed requests only affect
+the badminton tab. Its theme remains `#05A74F`.
+Run adapter checks with `node --test src/data/badminton.test.ts`.
 `src/components/BadmintonBackground.astro` draws a doubles court with service
 lines, singles sidelines and a mesh net in the middle. The court reveals when
 entering the tab and stays still throughout pinned horizontal scrolling.

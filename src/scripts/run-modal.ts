@@ -23,6 +23,7 @@ interface ModalState {
   ghost: HTMLButtonElement | null;
   animations: Animation[];
   opening: boolean;
+  animateCard: boolean;
   closing: boolean;
   previousVisibility: string;
   previousOverflow: string;
@@ -32,7 +33,7 @@ interface ModalState {
 // Runs and workouts share one controller, including focus and scroll locking.
 export function initActivityModals() {
   const cards = document.querySelectorAll<HTMLButtonElement>('[data-activity-card][data-activity-modal]');
-  if (cards.length === 0) return;
+  if (!document.querySelector('[data-activity-dialog]')) return;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let active: ModalState | null = null;
 
@@ -88,6 +89,7 @@ export function initActivityModals() {
     const scrollbar = window.innerWidth - root.clientWidth;
     const state: ModalState = {
       dialog, panel, opener: card, ghost: null, animations: [], opening: true, closing: false,
+      animateCard: card.matches('[data-activity-card]'),
       previousVisibility: card.style.visibility,
       previousOverflow: root.style.overflow,
       previousPadding: root.style.paddingRight,
@@ -105,7 +107,7 @@ export function initActivityModals() {
     card.setAttribute('aria-expanded', 'true');
     card.style.visibility = 'hidden';
 
-    if (reducedMotion.matches || typeof panel.animate !== 'function') {
+    if (!state.animateCard || reducedMotion.matches || typeof panel.animate !== 'function') {
       panel.style.opacity = '';
       state.opening = false;
       return;
@@ -152,7 +154,7 @@ export function initActivityModals() {
     const state = active;
     if (!state || state.closing) return;
     state.closing = true;
-    if (state.opening || reducedMotion.matches || typeof state.panel.animate !== 'function') {
+    if (!state.animateCard || state.opening || reducedMotion.matches || typeof state.panel.animate !== 'function') {
       finish(state);
       return;
     }
@@ -176,6 +178,13 @@ export function initActivityModals() {
   }
 
   cards.forEach(card => card.addEventListener('click', () => { void open(card); }));
+  // Calendar cells are rebuilt as the date changes, so use delegated clicks.
+  const onCalendarClick = (event: MouseEvent) => {
+    const trigger = event.target instanceof Element
+      ? event.target.closest<HTMLButtonElement>('button[data-calendar-modal-trigger]') : null;
+    if (trigger) void open(trigger);
+  };
+  document.addEventListener('click', onCalendarClick);
   document.querySelectorAll<HTMLDialogElement>('[data-activity-dialog]').forEach(dialog => {
     let backdropPressed = false;
     dialog.querySelector<HTMLButtonElement>('[data-activity-close]')?.addEventListener('click', () => { void close(); });
@@ -189,7 +198,7 @@ export function initActivityModals() {
       backdropPressed = false;
     });
     dialog.addEventListener('close', () => {
-      if (active?.dialog === dialog) finish(active);
+      if (!dialog.open && active?.dialog === dialog) finish(active);
     });
   });
 
@@ -200,5 +209,6 @@ export function initActivityModals() {
   document.addEventListener('astro:before-swap', () => {
     if (active) finish(active);
     reducedMotion.removeEventListener('change', onMotionChange);
+    document.removeEventListener('click', onCalendarClick);
   }, { once: true });
 }

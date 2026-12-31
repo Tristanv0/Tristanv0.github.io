@@ -14,10 +14,10 @@ const tilts = ['-rotate-2', 'rotate-3', '-rotate-[1.5deg]', 'rotate-2', '-rotate
   <div class="px-2 pt-4 pb-3">
     <time class="font-mono text-[9px] text-[#4c7059]" datetime={day.date}>{day.dateLabel}</time>
     <h4 class="mt-2 mb-4 font-serif text-[23px] leading-[1.25] tracking-[-0.5px]">Badminton</h4>
-    <dl class="flex justify-between gap-2 tabular-nums">
-      <div><dt class="font-mono text-[8px] text-muted">Duration</dt><dd class="mt-1.5 text-[13px]"><Odometer value={day.duration} /></dd></div>
-      <div><dt class="font-mono text-[8px] text-muted">Active kcal</dt><dd class="mt-1.5 text-[13px]"><Odometer value={day.calories} /></dd></div>
-      <div><dt class="font-mono text-[8px] text-muted">Rallies</dt><dd class="mt-1.5 text-[13px]"><Odometer value={day.rallies} /></dd></div>
+    <dl class="grid grid-cols-3 gap-2 tabular-nums">
+      <div class="min-w-0"><dt class="min-h-6 font-mono text-[8px] text-muted">W - L</dt><dd class="mt-1.5 text-[13px]"><Odometer value={day.record} /></dd></div>
+      <div class="min-w-0"><dt class="min-h-6 font-mono text-[8px] text-muted">Win rate</dt><dd class="mt-1.5 text-[13px]"><Odometer value={day.winRate} /></dd></div>
+      <div class="min-w-0"><dt class="min-h-6 font-mono text-[8px] text-muted">Calories burned</dt><dd class="mt-1.5 text-[13px]"><Odometer value={day.calories} /></dd></div>
     </dl>
   </div>
 </button>

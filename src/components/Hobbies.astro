@@ -33,7 +33,7 @@ const hobbies = HOBBIES;
 const recentWorkouts = workoutSnapshot.workouts;
 const calendarActivities = [
   ...runDates,
-  ...workoutSnapshot.calendarEntries.map((entry, index) => ({ id: `gym-${index}-${entry.date}`, date: entry.date, hobby: 'gym' as const, title: entry.title || 'Workout' })),
+  ...workoutSnapshot.calendarEntries.map(entry => ({ id: entry.id, date: entry.date, hobby: 'gym' as const, title: entry.title || 'Workout', modalId: entry.modalId })),
   ...badmintonSnapshot.calendarEntries,
 ];
 const scrollerClass = 'flex h-full min-w-0 snap-x snap-mandatory items-start overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden scroll-px-[var(--run-edge)] pt-5 pb-10 [--run-stagger-max:96px] [--run-stagger:var(--run-stagger-max)] data-[pinned=true]:snap-none tablet:pt-6 tablet:pb-14 tablet:[--run-stagger-max:170px] desktop:[--run-stagger-max:210px]';
@@ -77,9 +77,22 @@ const scrollerClass = 'flex h-full min-w-0 snap-x snap-mandatory items-start ove
         </div>
         <div class="grid" data-hobby-panels>
           {hobbies.map(hobby => (
-            <div class:list={['min-w-0 [grid-area:1/1]', { invisible: hobby.id !== 'running' }]} id={`hobby-panel-${hobby.id}`} role="tabpanel" aria-labelledby={`hobby-tab-${hobby.id}`} aria-hidden={hobby.id !== 'running' ? 'true' : 'false'} inert={hobby.id !== 'running'} data-hobby-panel={hobby.id}>
+            <div class:list={['min-w-0 [grid-area:1/1]', { invisible: hobby.id !== 'running', 'badminton-with-stats': hobby.id === 'badminton' && !!badmintonSnapshot.lifetime }]} id={`hobby-panel-${hobby.id}`} role="tabpanel" aria-labelledby={`hobby-tab-${hobby.id}`} aria-hidden={hobby.id !== 'running' ? 'true' : 'false'} inert={hobby.id !== 'running'} data-hobby-panel={hobby.id}>
+              {hobby.id === 'badminton' && badmintonSnapshot.lifetime && (
+                <aside class="badminton-lifetime" aria-label="Lifetime badminton stats" data-badminton-lifetime>
+                  <h4 class="font-serif text-[20px] tracking-[-0.4px] tablet:text-[23px]">Lifetime stats</h4>
+                  <dl class="mt-3 divide-y divide-[#cde0d2] tabular-nums">
+                    {[
+                      { label: 'Matches played', value: badmintonSnapshot.lifetime.games },
+                      { label: 'Wins - losses', value: badmintonSnapshot.lifetime.record },
+                      { label: 'Calories burned', value: badmintonSnapshot.lifetime.calories },
+                      { label: 'Swings', value: badmintonSnapshot.lifetime.swings },
+                    ].map(metric => <div class="py-2.5 tablet:py-3"><dt class="text-[9px] text-muted tablet:text-[10px]">{metric.label}</dt><dd class="mt-1 text-[16px] tablet:text-[20px]">{metric.value}</dd></div>)}
+                  </dl>
+                </aside>
+              )}
               <div class={scrollerClass} tabindex="0" role="region" aria-label={hobby.description} data-run-scroller>
-                <div class="h-px w-[var(--run-edge)] shrink-0" aria-hidden="true" data-run-edge="start"></div>
+                <div class:list={['h-px shrink-0', hobby.id === 'badminton' && badmintonSnapshot.lifetime ? 'w-3' : 'w-[var(--run-edge)]']} aria-hidden="true" data-run-edge="start"></div>
                 {hobby.id === 'running' ? runs.map((run, index) => {
                   const layout = runLayouts[index % runLayouts.length];
                   return <div class:list={['min-w-0 shrink-0 snap-start', layout.width, layout.offset, index < runs.length - 1 ? layout.gap : '']} data-run-slot><RunCard run={run} index={index} /></div>;
@@ -118,10 +131,40 @@ const scrollerClass = 'flex h-full min-w-0 snap-x snap-mandatory items-start ove
 </section>
 
 {runs.map(run => <RunModal run={run} />)}
-{recentWorkouts.map(workout => <WorkoutModal workout={workout} />)}
-{badmintonSnapshot.days.map(day => <BadmintonModal day={day} />)}
+{workoutSnapshot.allWorkouts.map(workout => <WorkoutModal workout={workout} />)}
+{badmintonSnapshot.allDays.map(day => <BadmintonModal day={day} />)}
 
 <style>
+  .badminton-with-stats {
+    display: grid;
+    grid-template-columns: calc(var(--run-edge) + 112px + 12px) minmax(0, 1fr);
+    align-items: start;
+  }
+  .badminton-lifetime {
+    width: 112px;
+    margin-top: 20px;
+    margin-left: var(--run-edge);
+    padding: 14px 12px 6px;
+    border: 1px solid #cde0d2;
+    border-radius: 8px;
+    background: var(--color-hobby-paper);
+  }
+  .badminton-with-stats > [data-run-scroller] { scroll-padding-left: 12px; }
+  @media (max-width: 700px) {
+    .badminton-with-stats [data-run-slot] {
+      max-width: calc(100vw - var(--run-edge) - 148px);
+    }
+  }
+  @media (min-width: 701px) {
+    .badminton-with-stats {
+      grid-template-columns: calc(var(--run-edge) + 172px + 24px) minmax(0, 1fr);
+    }
+    .badminton-lifetime {
+      width: 172px;
+      margin-top: 24px;
+      padding: 18px 20px 8px;
+    }
+  }
   .gym-note {
     font-family: "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
     font-style: italic;
